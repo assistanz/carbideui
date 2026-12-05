@@ -153,3 +153,22 @@ describe('content-switcher', () => {
     expect(css).not.toContain('!important');
   });
 });
+
+describe('theme-table', () => {
+  const css = compile('_theme-table.scss');
+
+  it('colors rows, cells and loading from Carbon tokens only', () => {
+    expect(css).toContain('var(--cds-layer-hover-01');
+    expect(css).toContain('var(--cds-layer-selected-01');
+    // loading bars derive from text + layer so they carry the customized palette's hue
+    expect(css).toMatch(/color-mix\([^)]*var\(--cds-text-primary\)[^)]*var\(--cds-layer-01\)/);
+    expect(css).toContain('var(--cds-field)');
+    expect(css).toContain('var(--cds-focus)');
+  });
+
+  it('hard-codes no colors and keys nothing to a theme name', () => {
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(css).not.toMatch(/rgba?\(/);
+    expect(css).not.toContain('data-carbon-theme');
+  });
+});

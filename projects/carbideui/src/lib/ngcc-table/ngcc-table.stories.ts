@@ -1,8 +1,22 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
 import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { NgccColorThemeService } from '../ngcc-color-theme/ngcc-color-theme.service';
 import { NgccTable, NgccTableExpandedRowDirective } from './ngcc-table';
-import type { NgccTableColumn } from './ngcc-table.types';
+import type {
+  NgccTableColumn,
+  NgccTableConfig,
+  NgccTableQuery,
+  NgccTableRowActionEvent,
+} from './ngcc-table.types';
 import { NgccTableToolbar } from './ngcc-table-toolbar';
 import { NgccTableSkeleton } from './ngcc-table-skeleton';
 
@@ -346,5 +360,143 @@ export const Editable: Story = {
     },
     template: `<ngcc-table #t [columns]="columns" [rows]="rows" [config]="config" [rowValidator]="rowValidator" />
       <button type="button" class="cds--btn cds--btn--secondary" (click)="t.validate()">Validate all</button>`,
+  }),
+};
+
+/* --- Server-driven table with row actions, a filter and a color-theme preset --- */
+interface ServerUser {
+  id: number;
+  name: string;
+  role: string;
+  status: string;
+}
+
+const ROLES = ['Engineer', 'Designer', 'Product', 'Data'];
+const STATUSES = ['Running', 'Pending', 'Stopped', 'Error'];
+const SERVER_DATA: ServerUser[] = Array.from({ length: 87 }, (_, i) => ({
+  id: i + 1,
+  name: `User ${String(i + 1).padStart(2, '0')}`,
+  role: ROLES[i % ROLES.length],
+  status: STATUSES[i % STATUSES.length],
+}));
+
+@Component({
+  selector: 'ngcc-table-server-demo',
+  standalone: true,
+  imports: [NgccTable, NgccTableToolbar],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div style="padding: 20px">
+      <ngcc-table
+        [columns]="columns"
+        [rows]="rows()"
+        [loading]="loading()"
+        [config]="config()"
+        (queryChange)="fetch($event)"
+        (rowAction)="last.set($event.action.label + ' → ' + $event.row.name)"
+      >
+        <ngcc-table-toolbar searchMode="remote" placeholder="Search users">
+          <select
+            ngcc-toolbar-actions
+            class="cds--select-input"
+            aria-label="Filter by role"
+            (change)="role.set($any($event.target).value); fetch(lastQuery)"
+          >
+            <option value="">All roles</option>
+            @for (r of roles; track r) {
+              <option [value]="r">{{ r }}</option>
+            }
+          </select>
+        </ngcc-table-toolbar>
+      </ngcc-table>
+      <p>Last action: {{ last() }}</p>
+    </div>
+  `,
+})
+class TableServerDemo {
+  /** Color-theme preset to apply on top of the toolbar's base theme. */
+  readonly preset = input<'none' | 'ocean' | 'royal' | 'ember'>('none');
+  private readonly color = inject(NgccColorThemeService);
+  protected readonly roles = ROLES;
+  protected readonly role = signal('');
+  protected readonly rows = signal<ServerUser[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly last = signal('none');
+  protected lastQuery: NgccTableQuery = { page: 0, pageSize: 10, sort: null, search: '' };
+  private total = SERVER_DATA.length;
+  protected readonly config = signal<NgccTableConfig>({
+    serverSide: true,
+    pagination: true,
+    pageSize: 10,
+    totalItems: SERVER_DATA.length,
+    rowSelection: 'multiple',
+    rowActions: [
+      { id: 'edit', label: 'Edit' },
+      { id: 'restart', label: 'Restart', disabled: (r) => (r as ServerUser).status === 'Stopped' },
+      { id: 'delete', label: 'Delete', danger: true, divider: true },
+    ],
+  });
+  protected readonly columns: NgccTableColumn<ServerUser>[] = [
+    { key: 'id', header: 'ID', sortable: true, width: 80 },
+    { key: 'name', header: 'Name', sortable: true },
+    { key: 'role', header: 'Role', sortable: true },
+    { key: 'status', header: 'Status', sortable: true, cell: 'status' },
+  ];
+  private timer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.timer);
+      this.color.resetOverrides();
+    });
+    queueMicrotask(() => {
+      if (this.preset() !== 'none') this.color.applyPreset(this.preset() as 'ocean');
+      this.fetch(this.lastQuery);
+    });
+  }
+
+  /** Stands in for an HTTP call: filter, sort and slice on the "server", then answer later. */
+  protected fetch(q: NgccTableQuery): void {
+    this.lastQuery = q;
+    this.loading.set(true);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      let data = SERVER_DATA.filter(
+        (u) =>
+          (!this.role() || u.role === this.role()) &&
+          (!q.search || u.name.toLowerCase().includes(q.search.toLowerCase())),
+      );
+      if (q.sort) {
+        const { key, dir } = q.sort;
+        data = [...data].sort((a, b) => {
+          const av = a[key as keyof ServerUser];
+          const bv = b[key as keyof ServerUser];
+          const c =
+            typeof av === 'number' ? av - (bv as number) : String(av).localeCompare(String(bv));
+          return dir === 'asc' ? c : -c;
+        });
+      }
+      this.total = data.length;
+      this.config.update((c) => ({ ...c, totalItems: this.total }));
+      this.rows.set(data.slice(q.page * q.pageSize, (q.page + 1) * q.pageSize));
+      this.loading.set(false);
+    }, 600);
+  }
+}
+
+export const ServerSide: StoryObj<TableServerDemo> = {
+  name: 'Server-side + row actions',
+  decorators: [moduleMetadata({ imports: [TableServerDemo] })],
+  argTypes: {
+    preset: {
+      control: 'select',
+      options: ['none', 'ocean', 'royal', 'ember'],
+      type: { name: 'string' },
+    },
+  },
+  args: { preset: 'none' },
+  render: (args) => ({
+    props: args,
+    template: `<ngcc-table-server-demo [preset]="preset" />`,
   }),
 };

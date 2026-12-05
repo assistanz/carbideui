@@ -1,0 +1,115 @@
+// Table row, cell and loading colors.
+// Everything reads Carbon tokens (`--cds-*`), which the color theme (white/g10/g90/g100) and the
+// customized surface colors already redefine, so the table follows any theme with no per-theme rules.
+
+.cds--data-table-wrapper {
+  // Zebra: a faint step from the layer toward the accent, so it works on light and dark surfaces.
+  .cds--data-table tbody tr.cds--data-table__row--zebra:not(.cds--data-table--selected) td {
+    background-color: color-mix(
+      in srgb,
+      var(--cds-layer-accent-01, var(--cds-layer-01)) 40%,
+      var(--cds-layer-01)
+    );
+  }
+
+  .cds--data-table tbody tr.cds--data-table__row:hover td {
+    background-color: var(--cds-layer-hover-01, var(--cds-layer-hover));
+    color: var(--cds-text-primary);
+  }
+
+  .cds--data-table tbody tr.cds--data-table--selected td {
+    background-color: var(--cds-layer-selected-01, var(--cds-layer-selected));
+    color: var(--cds-text-primary);
+  }
+
+  .cds--data-table tbody tr.cds--data-table--selected:hover td {
+    background-color: var(--cds-layer-selected-hover-01, var(--cds-layer-selected-hover));
+  }
+
+  .cds--data-table tbody td,
+  .cds--data-table tbody td .cds--overflow-menu__icon {
+    color: var(--cds-text-primary);
+    border-block-color: var(--cds-border-subtle-01, var(--cds-border-subtle));
+  }
+
+  .cds--data-table tbody td .cds--overflow-menu__icon {
+    fill: var(--cds-icon-primary);
+  }
+
+  // Row action column hugs its button.
+  .ngcc--table-actions {
+    inline-size: 3rem;
+    text-align: end;
+    padding-inline: 0.25rem;
+    overflow: visible;
+  }
+
+  // Loading: placeholders sit on the row color. Carbon's skeleton tokens are mostly neutral gray,
+  // so derive the bar and shimmer from the text and layer colors: they pick up the Ocean/Royal/Ember
+  // hue and stay readable on g10, g90 and g100.
+  .ngcc--table-loading td {
+    background-color: var(--cds-layer-01);
+  }
+
+  .ngcc--table-loading .cds--skeleton__text,
+  .ngcc--table-loading .ngcc--skeleton__visual {
+    background: color-mix(in srgb, var(--cds-text-primary) 10%, var(--cds-layer-01));
+
+    &::before {
+      background: color-mix(in srgb, var(--cds-text-primary) 18%, var(--cds-layer-01));
+    }
+  }
+
+  // Toolbar: search and filter controls share the bar instead of splitting it in half.
+  .cds--toolbar-content {
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-inline-end: 0.5rem;
+
+    .cds--toolbar-search-container-active {
+      flex: 1 1 20rem;
+      max-inline-size: 24rem;
+    }
+
+    // Native selects projected into the toolbar get the same field look as Carbon inputs.
+    > select {
+      flex: 0 0 auto;
+      inline-size: 12rem;
+      block-size: 2.5rem;
+      padding-inline: 1rem;
+      color: var(--cds-text-primary);
+      background-color: var(--cds-field);
+      border: 0;
+      border-block-end: 1px solid var(--cds-border-strong);
+      font: inherit;
+
+      &:hover {
+        background-color: var(--cds-field-hover);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--cds-focus);
+        outline-offset: -2px;
+      }
+    }
+
+    // Dropdowns (ngcc-dropdown) keep their own width instead of stretching.
+    > ngcc-dropdown {
+      flex: 0 0 12rem;
+    }
+  }
+}
+
+// Rounded / curved corner styles: search and filter controls follow the input radius and get a
+// full border (an underline alone would curve into a smile).
+:root[data-corner-style='rounded'],
+:root[data-corner-style='curved'] {
+  .cds--data-table-wrapper .cds--toolbar-content {
+    .cds--toolbar-search-container-active .cds--text-input,
+    > select {
+      border: 1px solid var(--cds-border-strong);
+      border-radius: var(--ngcc-radius-input);
+    }
+  }
+}
