@@ -14,11 +14,7 @@ export default defineConfig({
 
     // --- Execution model (Optimized for Memory) ---
     pool: 'threads',
-    poolOptions: {
-      threads: {
-        singleThread: true,
-      },
-    },
+    maxWorkers: 1, // one worker, test files run one after another (was poolOptions.threads.singleThread)
     maxConcurrency: 5, // Limit concurrent tests within a suite
 
     // --- Test discovery ---

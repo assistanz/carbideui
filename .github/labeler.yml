@@ -22,7 +22,7 @@
   - changed-files:
       - any-glob-to-any-file:
           - 'projects/carbideui/src/**/*.spec.ts'
-          - 'vitest.config.ts'
+          - 'vitest.config.*'
 
 'area: ci':
   - changed-files:
