@@ -40,6 +40,7 @@
   },
   "files": [
     "fesm2022/",
+    "types/",
     "styles/",
     "*.d.ts",
     "README.md",
